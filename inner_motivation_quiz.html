@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inner Drive 診断 — インナーモチベーション発見ツール</title>
+  <style>
+    :root {
+      --navy:        #1e3a5f;
+      --navy-mid:    #2d5282;
+      --navy-light:  #3d6498;
+      --offwhite:    #f4f2ed;
+      --white:       #ffffff;
+      --teal:        #2b9e8e;
+      --teal-dark:   #1d7a6c;
+      --teal-bg:     #e4f5f3;
+      --warm:        #e8834c;
+      --text:        #2d3748;
+      --text-muted:  #718096;
+      --border:      #dde3ec;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+      background: var(--offwhite);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--navy);
+      padding: 22px 20px 18px;
+      text-align: center;
+      color: white;
+    }
+    .logo {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-bottom: 5px;
+    }
+    .logo-icon { width: 34px; height: 34px; }
+    .logo-text { font-size: 1.45rem; font-weight: 800; letter-spacing: .05em; }
+    .header-tag { font-size: .8rem; opacity: .65; letter-spacing: .06em; }
+
+    /* ── PROGRESS ── */
+    .progress-wrap { background: var(--navy-mid); padding: 13px 20px; }
+    .steps {
+      max-width: 460px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .step-item { display: flex; align-items: center; gap: 7px; }
+    .step-circle {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .78rem; font-weight: 700;
+      transition: background .4s, color .4s;
+    }
+    .step-circle.done    { background: var(--teal); color: white; }
+    .step-circle.current { background: white; color: var(--navy); }
+    .step-circle.future  { background: rgba(255,255,255,.15); color: rgba(255,255,255,.4); }
+    .step-name { font-size: .76rem; color: rgba(255,255,255,.55); transition: color .3s; }
+    .step-name.current { color: white; font-weight: 600; }
+    .step-line { flex: 1; height: 2px; background: rgba(255,255,255,.2); margin: 0 10px; min-width: 28px; }
+
+    /* ── MAIN ── */
+    main { max-width: 920px; margin: 0 auto; padding: 36px 16px 72px; }
+
+    /* ── SCREENS ── */
+    .screen { display: none; }
+    .screen.active {
+      display: block;
+      animation: screenIn .45s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(22px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── STEP HEADER ── */
+    .step-header { text-align: center; margin-bottom: 30px; }
+    .step-badge {
+      display: inline-block;
+      background: var(--teal); color: white;
+      padding: 4px 16px; border-radius: 20px;
+      font-size: .78rem; font-weight: 700; letter-spacing: .06em;
+      margin-bottom: 13px;
+    }
+    .step-title { font-size: 1.55rem; font-weight: 800; color: var(--navy); margin-bottom: 7px; }
+    .step-hint  { color: var(--text-muted); font-size: .87rem; }
+    .sel-indicator {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 11px; background: white; border: 1.5px solid var(--border);
+      border-radius: 20px; padding: 5px 18px; font-size: .83rem; color: var(--text-muted);
+    }
+    .sel-count { font-weight: 700; color: var(--teal); }
+
+    /* ── CARD GRID ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+    @media (max-width: 560px) {
+      .card-grid { grid-template-columns: 1fr; gap: 10px; }
+      .step-title { font-size: 1.25rem; }
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--white);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 16px 20px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, transform .2s, box-shadow .2s;
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      position: relative;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .card:hover:not(.locked) {
+      border-color: var(--teal);
+      background: var(--teal-bg);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(43,158,142,.15);
+    }
+    .card.selected {
+      border-color: var(--teal);
+      background: var(--teal-bg);
+      box-shadow: 0 4px 16px rgba(43,158,142,.2);
+    }
+    .card.locked:not(.selected) { opacity: .42; cursor: not-allowed; }
+    .card.locked:not(.selected):hover {
+      transform: none; box-shadow: none;
+      border-color: var(--border); background: var(--white);
+    }
+
+    /* checkmark */
+    .card-check {
+      position: absolute; top: 13px; right: 13px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--teal);
+      display: none; align-items: center; justify-content: center;
+    }
+    .card.selected .card-check { display: flex; }
+
+    .card-icon { width: 72px; height: 72px; margin-bottom: 13px; flex-shrink: 0; }
+    .card-title { font-size: .96rem; font-weight: 700; color: var(--navy); margin-bottom: 5px; line-height: 1.35; }
+    .card-desc  { font-size: .76rem; color: var(--text-muted); line-height: 1.55; }
+
+    /* ── BUTTONS ── */
+    .btn-row { text-align: center; }
+    .btn-next {
+      background: var(--teal); color: white; border: none;
+      padding: 15px 56px; border-radius: 50px;
+      font-size: .97rem; font-weight: 700; letter-spacing: .05em;
+      cursor: pointer; transition: background .2s, transform .2s, box-shadow .2s;
+    }
+    .btn-next:hover:not(:disabled) {
+      background: var(--teal-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(43,158,142,.35);
+    }
+    .btn-next:disabled { background: #b0bec5; cursor: not-allowed; }
+
+    /* ── RESULT ── */
+    .result-wrap { max-width: 680px; margin: 0 auto; }
+
+    .result-hero {
+      background: linear-gradient(145deg, var(--navy) 0%, var(--navy-mid) 100%);
+      color: white; border-radius: 22px;
+      padding: 48px 36px 44px; text-align: center; margin-bottom: 18px;
+      position: relative; overflow: hidden;
+    }
+    .result-hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 68% 22%, rgba(43,158,142,.28) 0%, transparent 58%);
+    }
+    .result-hero > * { position: relative; }
+    .result-pre  { font-size: .73rem; letter-spacing: .14em; opacity: .65; text-transform: uppercase; margin-bottom: 10px; }
+    .result-name { font-size: 2.15rem; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+    .result-sub  { font-size: .88rem; opacity: .68; }
+
+    .result-card {
+      background: white; border-radius: 18px; padding: 26px 28px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.05);
+    }
+    .rc-label {
+      font-size: .71rem; font-weight: 700; color: var(--teal);
+      letter-spacing: .12em; text-transform: uppercase; margin-bottom: 14px;
+    }
+    .kw-wrap { display: flex; gap: 10px; flex-wrap: wrap; }
+    .kw-tag {
+      background: var(--offwhite); border: 1.5px solid var(--border);
+      border-radius: 30px; padding: 7px 20px;
+      font-size: .9rem; font-weight: 700; color: var(--navy);
+    }
+    .result-desc { font-size: .93rem; color: var(--text); line-height: 1.95; }
+
+    .action-list { list-style: none; }
+    .action-list li {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+      font-size: .9rem; line-height: 1.55;
+    }
+    .action-list li:last-child { border-bottom: none; }
+    .action-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--teal); flex-shrink: 0; margin-top: 7px;
+    }
+
+    .share-card {
+      background: white; border-radius: 18px; padding: 26px 28px;
+      text-align: center; box-shadow: 0 2px 16px rgba(0,0,0,.05);
+    }
+    .share-title { font-size: .84rem; color: var(--text-muted); margin-bottom: 16px; }
+    .btn-share {
+      background: white; color: var(--navy);
+      border: 2px solid var(--navy);
+      padding: 12px 32px; border-radius: 50px;
+      font-size: .88rem; font-weight: 700; cursor: pointer;
+      transition: background .2s, color .2s;
+    }
+    .btn-share:hover { background: var(--navy); color: white; }
+    .btn-restart {
+      background: var(--teal); color: white; border: none;
+      padding: 12px 32px; border-radius: 50px;
+      font-size: .88rem; font-weight: 700; cursor: pointer;
+      transition: background .2s;
+      margin-left: 10px;
+    }
+    .btn-restart:hover { background: var(--teal-dark); }
+    .copy-msg { margin-top: 11px; font-size: .82rem; color: var(--teal); min-height: 20px; }
+
+    @media (max-width: 480px) {
+      .result-name { font-size: 1.65rem; }
+      .result-hero { padding: 36px 18px 32px; }
+      .result-card, .share-card { padding: 20px 16px; }
+      .btn-share, .btn-restart { padding: 11px 22px; font-size: .82rem; }
+      .btn-restart { margin-left: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg class="logo-icon" viewBox="0 0 34 34" fill="none">
+      <circle cx="17" cy="17" r="15" stroke="white" stroke-width="1.8" stroke-opacity=".55"/>
+      <path d="M17 5 L19.8 13.8 L29 17 L19.8 20.2 L17 29 L14.2 20.2 L5 17 L14.2 13.8 Z"
+            fill="white" fill-opacity=".9"/>
+    </svg>
+    <span class="logo-text">Inner Drive 診断</span>
+  </div>
+  <div class="header-tag">あなたの内発的動機を言語化する</div>
+</header>
+
+<div class="progress-wrap">
+  <div class="steps">
+    <div class="step-item">
+      <div class="step-circle current" id="sc1">1</div>
+      <span class="step-name current" id="sn1">社会課題</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-item">
+      <div class="step-circle future" id="sc2">2</div>
+      <span class="step-name" id="sn2">未来ビジョン</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-item">
+      <div class="step-circle future" id="sc3">3</div>
+      <span class="step-name" id="sn3">診断結果</span>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ===== STEP 1 ===== -->
+  <div class="screen active" id="screen1">
+    <div class="step-header">
+      <div class="step-badge">STEP 1 / 2</div>
+      <div class="step-title">気になる社会課題を選んでください</div>
+      <div class="step-hint">「これが気になる」と感じるものを直感的に選んでください（1〜5個）</div>
+      <div class="sel-indicator">選択中：<span class="sel-count" id="count1">0</span> / 5個まで</div>
+    </div>
+    <div class="card-grid" id="grid1"></div>
+    <div class="btn-row">
+      <button class="btn-next" id="next1" disabled onclick="goToStep2()">次へ →</button>
+    </div>
+  </div>
+
+  <!-- ===== STEP 2 ===== -->
+  <div class="screen" id="screen2">
+    <div class="step-header">
+      <div class="step-badge">STEP 2 / 2</div>
+      <div class="step-title">理想の未来社会を選んでください</div>
+      <div class="step-hint">「こんな世界を実現したい」と思えるものを選んでください（1〜5個）</div>
+      <div class="sel-indicator">選択中：<span class="sel-count" id="count2">0</span> / 5個まで</div>
+    </div>
+    <div class="card-grid" id="grid2"></div>
+    <div class="btn-row">
+      <button class="btn-next" id="next2" disabled onclick="showResult()">診断する →</button>
+    </div>
+  </div>
+
+  <!-- ===== STEP 3: RESULT ===== -->
+  <div class="screen" id="screen3">
+    <div class="result-wrap">
+      <div class="result-hero">
+        <div class="result-pre">あなたの内発的動機タイプ</div>
+        <div class="result-name" id="r-name">—</div>
+        <div class="result-sub"  id="r-sub">—</div>
+      </div>
+      <div class="result-card">
+        <div class="rc-label">▸ あなたを動かす3つの言葉</div>
+        <div class="kw-wrap" id="r-kw"></div>
+      </div>
+      <div class="result-card">
+        <div class="rc-label">▸ 動機の解説</div>
+        <div class="result-desc" id="r-desc"></div>
+      </div>
+      <div class="result-card">
+        <div class="rc-label">▸ あなたに向いている行動の方向性</div>
+        <ul class="action-list" id="r-actions"></ul>
+      </div>
+      <div class="share-card">
+        <div class="share-title">診断結果をシェアしよう</div>
+        <button class="btn-share" onclick="copyResult()">📋 結果をコピー</button>
+        <button class="btn-restart" onclick="restart()">もう一度診断する</button>
+        <div class="copy-msg" id="copy-msg"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* =============================================
+   DATA: 社会課題
+============================================= */
+const issues = [
+  {
+    id: 0, title: '気候変動・環境破壊',
+    desc: '温暖化や生態系崩壊が進む地球の危機',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="34" cy="42" r="22" stroke="#1e3a5f" stroke-width="2.2"/>
+      <ellipse cx="34" cy="42" rx="8" ry="22" stroke="#1e3a5f" stroke-width="1.4" opacity=".35"/>
+      <path d="M12 42 Q20 35 28 42 Q32 48 34 42 Q36 36 40 42 Q48 49 56 42"
+            stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".35"/>
+      <rect x="52" y="10" width="7" height="22" rx="3.5"
+            stroke="#e8834c" stroke-width="2" fill="#e8834c" fill-opacity=".15"/>
+      <rect x="53" y="22" width="5" height="12" rx="2.5" fill="#e8834c" fill-opacity=".6"/>
+      <circle cx="55.5" cy="35" r="4.5" fill="#e8834c"/>
+      <path d="M55.5 10 L55.5 6" stroke="#e8834c" stroke-width="2" stroke-linecap="round"/>
+      <path d="M53 8 L55.5 6 L58 8" stroke="#e8834c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <line x1="60" y1="16" x2="64" y2="14" stroke="#e8834c" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="61" y1="22" x2="65" y2="22" stroke="#e8834c" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id: 1, title: '貧困・経済格差',
+    desc: '広がり続ける富の不平等と機会格差',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <line x1="36" y1="10" x2="36" y2="20" stroke="#1e3a5f" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="36" y1="20" x2="12" y2="28" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <line x1="36" y1="20" x2="60" y2="28" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <!-- Left pan (light/empty - floated up) -->
+      <path d="M6 26 C6 26 8 34 18 34 C28 34 30 26 30 26 Z"
+            stroke="#1e3a5f" stroke-width="1.8" fill="#1e3a5f" fill-opacity=".06"/>
+      <line x1="18" y1="34" x2="18" y2="38" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="38" x2="24" y2="38" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <!-- Right pan (heavy/full - dropped down) -->
+      <path d="M42 38 C42 38 44 52 54 52 C64 52 66 38 66 38 Z"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".22"/>
+      <line x1="54" y1="52" x2="54" y2="58" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="48" y1="58" x2="60" y2="58" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <!-- Coins piled in heavy pan -->
+      <circle cx="51" cy="44" r="3" fill="#e8834c" fill-opacity=".5" stroke="#e8834c" stroke-width="1"/>
+      <circle cx="57" cy="44" r="3" fill="#e8834c" fill-opacity=".5" stroke="#e8834c" stroke-width="1"/>
+      <circle cx="54" cy="48" r="3" fill="#e8834c" fill-opacity=".5" stroke="#e8834c" stroke-width="1"/>
+    </svg>`
+  },
+  {
+    id: 2, title: '少子高齢化・人口問題',
+    desc: '急速に変わる人口構造と社会の持続性',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Elder (larger, with cane) -->
+      <circle cx="22" cy="19" r="7.5" stroke="#1e3a5f" stroke-width="2.2"/>
+      <path d="M14 34 C14 26 30 26 30 34 L30 44 L14 44 Z"
+            stroke="#1e3a5f" stroke-width="1.8" fill="#1e3a5f" fill-opacity=".07"/>
+      <path d="M22 44 L20 56" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M30 36 L36 56" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <path d="M16 56 L36 56" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round" opacity=".4"/>
+      <!-- Child (smaller) -->
+      <circle cx="54" cy="26" r="5.5" stroke="#2b9e8e" stroke-width="2"/>
+      <path d="M47 38 C47 32 61 32 61 38 L61 46 L47 46 Z"
+            stroke="#2b9e8e" stroke-width="1.8" fill="#2b9e8e" fill-opacity=".1"/>
+      <path d="M54 46 L52 56" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M54 46 L56 56" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Down arrow (fewer births) -->
+      <path d="M44 12 L44 20 M41 17 L44 21 L47 17"
+            stroke="#e8834c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>`
+  },
+  {
+    id: 3, title: '教育の不平等',
+    desc: '生まれた場所で決まる学びのチャンス',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="18" width="52" height="38" rx="5"
+            stroke="#1e3a5f" stroke-width="2.2" fill="#1e3a5f" fill-opacity=".04"/>
+      <line x1="36" y1="18" x2="36" y2="56" stroke="#1e3a5f" stroke-width="1.6"/>
+      <!-- Left page lines -->
+      <line x1="16" y1="28" x2="32" y2="28" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>
+      <line x1="16" y1="34" x2="32" y2="34" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>
+      <line x1="16" y1="40" x2="28" y2="40" stroke="#1e3a5f" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>
+      <!-- Lock on right page -->
+      <rect x="43" y="35" width="14" height="11" rx="2.5"
+            stroke="#e8834c" stroke-width="2" fill="#e8834c" fill-opacity=".1"/>
+      <path d="M46 35 L46 30 C46 26 56 26 56 30 L56 35"
+            stroke="#e8834c" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="50" cy="40.5" r="2" fill="#e8834c"/>
+      <line x1="50" y1="42.5" x2="50" y2="44.5" stroke="#e8834c" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id: 4, title: '精神疾患・孤独・孤立',
+    desc: 'つながりを失った人々の心の危機',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Lone person -->
+      <circle cx="28" cy="24" r="8" stroke="#1e3a5f" stroke-width="2.2"/>
+      <path d="M16 44 C16 34 40 34 40 44 L40 52 L16 52 Z"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".06"/>
+      <!-- Empty speech bubble (dashed) -->
+      <path d="M44 14 Q62 14 62 26 Q62 37 48 37 L44 42 L44 37 Q38 37 38 26 Q38 14 44 14 Z"
+            stroke="#1e3a5f" stroke-width="1.8" stroke-dasharray="3.5 2.5" fill="none" opacity=".45"/>
+      <!-- Empty dots -->
+      <circle cx="47" cy="25.5" r="2" fill="#1e3a5f" fill-opacity=".3"/>
+      <circle cx="53" cy="25.5" r="2" fill="#1e3a5f" fill-opacity=".3"/>
+      <circle cx="59" cy="25.5" r="2" fill="#1e3a5f" fill-opacity=".3"/>
+      <!-- Isolation dashes below -->
+      <line x1="10" y1="62" x2="62" y2="62"
+            stroke="#e8834c" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round" opacity=".65"/>
+    </svg>`
+  },
+  {
+    id: 5, title: '医療アクセスの格差',
+    desc: '受けられる医療が地域・経済で変わる現実',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Stethoscope -->
+      <circle cx="24" cy="22" r="11" stroke="#1e3a5f" stroke-width="2.2"/>
+      <path d="M24 33 L24 45 Q24 56 36 56 Q48 56 48 45 L48 38"
+            stroke="#1e3a5f" stroke-width="2" fill="none"/>
+      <circle cx="48" cy="35.5" r="5" stroke="#1e3a5f" stroke-width="2" fill="#2b9e8e" fill-opacity=".2"/>
+      <!-- Cross inside -->
+      <line x1="19" y1="22" x2="29" y2="22" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <line x1="24" y1="17" x2="24" y2="27" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <!-- Location pin (inaccessible) -->
+      <path d="M55 10 C55 6 65 6 65 14 C65 20 60 26 60 26 C60 26 55 20 55 14 C55 12 55 10 55 10 Z"
+            stroke="#e8834c" stroke-width="1.8" fill="#e8834c" fill-opacity=".12"/>
+      <circle cx="60" cy="14" r="3.5" fill="#e8834c" fill-opacity=".7"/>
+      <line x1="55" y1="30" x2="65" y2="30" stroke="#e8834c" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+    </svg>`
+  },
+  {
+    id: 6, title: 'AIによる雇用喪失・技術格差',
+    desc: '自動化が変える働き方と人間の役割',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Robot body -->
+      <rect x="8" y="22" width="26" height="28" rx="4"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".05"/>
+      <rect x="14" y="14" width="14" height="10" rx="2"
+            stroke="#1e3a5f" stroke-width="2"/>
+      <line x1="21" y1="14" x2="21" y2="12" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <!-- Robot eyes -->
+      <circle cx="15.5" cy="32" r="3.5" fill="#2b9e8e" fill-opacity=".7"/>
+      <circle cx="26.5" cy="32" r="3.5" fill="#2b9e8e" fill-opacity=".7"/>
+      <!-- Robot mouth -->
+      <path d="M15 40 Q21 44 27 40" stroke="#1e3a5f" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <!-- Arrow replacing -->
+      <path d="M38 36 L52 36" stroke="#e8834c" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M48 31 L54 36 L48 41" stroke="#e8834c" stroke-width="2.2" fill="none"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Person walking away (faded) -->
+      <circle cx="62" cy="22" r="5" stroke="#1e3a5f" stroke-width="1.8" opacity=".4"/>
+      <path d="M57 34 C57 28 67 28 67 34 L67 44 L57 44 Z"
+            stroke="#1e3a5f" stroke-width="1.8" fill="none" opacity=".4"/>
+      <line x1="62" y1="44" x2="59" y2="54" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round" opacity=".4"/>
+      <line x1="62" y1="44" x2="65" y2="54" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round" opacity=".4"/>
+    </svg>`
+  },
+  {
+    id: 7, title: '戦争・地政学リスク',
+    desc: '分断と対立が高まる国際社会の不安定',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="36" cy="40" r="24" stroke="#1e3a5f" stroke-width="2.2"/>
+      <ellipse cx="36" cy="40" rx="9" ry="24" stroke="#1e3a5f" stroke-width="1.4" opacity=".3"/>
+      <path d="M12 40 Q20 33 28 40 Q32 46 36 40 Q40 34 44 40 Q52 47 60 40"
+            stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".3"/>
+      <!-- Lightning / crack -->
+      <path d="M30 18 L37 29 L31 31 L39 46"
+            stroke="#e8834c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Impact stars -->
+      <circle cx="50" cy="22" r="2.5" fill="#e8834c" opacity=".75"/>
+      <circle cx="56" cy="30" r="1.8" fill="#e8834c" opacity=".5"/>
+      <circle cx="20" cy="50" r="2" fill="#e8834c" opacity=".45"/>
+    </svg>`
+  },
+  {
+    id: 8, title: '食料・水資源不足',
+    desc: '争われる地球の有限な資源と食の安全',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Water drop -->
+      <path d="M22 12 Q22 12 10 34 Q10 52 22 52 Q34 52 34 34 Q34 12 22 12 Z"
+            stroke="#1e3a5f" stroke-width="2.2" fill="#2b9e8e" fill-opacity=".12"/>
+      <path d="M15 42 Q22 46 29 42"
+            stroke="#1e3a5f" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".45"/>
+      <!-- Wheat stalk -->
+      <line x1="50" y1="60" x2="50" y2="22" stroke="#1e3a5f" stroke-width="2" stroke-linecap="round"/>
+      <line x1="50" y1="36" x2="44" y2="28" stroke="#1e3a5f" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="50" y1="42" x2="56" y2="34" stroke="#1e3a5f" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="50" y1="30" x2="44" y2="22" stroke="#1e3a5f" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="50" y1="30" x2="56" y2="22" stroke="#1e3a5f" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="50" cy="20" rx="4" ry="6" stroke="#1e3a5f" stroke-width="1.6" fill="#1e3a5f" fill-opacity=".1"/>
+      <!-- Warning -->
+      <path d="M60 48 L65 40 L70 48 Z"
+            stroke="#e8834c" stroke-width="1.8" fill="#e8834c" fill-opacity=".2" stroke-linejoin="round"/>
+      <line x1="65" y1="43" x2="65" y2="45.5" stroke="#e8834c" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="65" cy="47" r="1" fill="#e8834c"/>
+    </svg>`
+  },
+  {
+    id: 9, title: '民主主義の危機・情報操作',
+    desc: 'フェイクニュースと権威主義が揺らす社会',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Ballot / document box -->
+      <rect x="12" y="26" width="38" height="32" rx="4"
+            stroke="#1e3a5f" stroke-width="2.2" fill="#1e3a5f" fill-opacity=".04"/>
+      <rect x="20" y="18" width="22" height="10" rx="2" stroke="#1e3a5f" stroke-width="2"/>
+      <!-- Slot -->
+      <rect x="24" y="28" width="14" height="3" rx="1.5" fill="#1e3a5f" fill-opacity=".35"/>
+      <!-- Lines (text in doc) -->
+      <line x1="18" y1="38" x2="44" y2="38" stroke="#1e3a5f" stroke-width="1.4" opacity=".35" stroke-linecap="round"/>
+      <line x1="18" y1="44" x2="44" y2="44" stroke="#1e3a5f" stroke-width="1.4" opacity=".35" stroke-linecap="round"/>
+      <line x1="18" y1="50" x2="34" y2="50" stroke="#1e3a5f" stroke-width="1.4" opacity=".35" stroke-linecap="round"/>
+      <!-- Question mark (distortion) -->
+      <path d="M56 14 C56 10 65 10 65 17 C65 22 61 23 61 28"
+            stroke="#e8834c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="61" cy="33" r="2.2" fill="#e8834c"/>
+    </svg>`
+  }
+];
+
+/* =============================================
+   DATA: 未来ビジョン
+============================================= */
+const visions = [
+  {
+    id: 0, title: '誰もが学び続けられる社会',
+    desc: '知識へのアクセスが平等で開かれた世界',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Open book -->
+      <path d="M8 54 L8 24 Q8 20 36 14 Q64 20 64 24 L64 54 Q36 50 36 50 Q8 54 8 54 Z"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".04"/>
+      <line x1="36" y1="14" x2="36" y2="54" stroke="#1e3a5f" stroke-width="1.8"/>
+      <!-- Graduation cap -->
+      <path d="M36 6 L48 10 L36 14 L24 10 Z" fill="#2b9e8e" fill-opacity=".85"/>
+      <line x1="48" y1="10" x2="48" y2="16" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Infinity on pages -->
+      <path d="M14 64 Q14 60 18 60 Q22 60 24 64 Q26 68 30 68 Q34 68 34 64 Q34 60 30 60 Q26 60 24 64 Q22 68 18 68 Q14 68 14 64 Z"
+            stroke="#2b9e8e" stroke-width="1.8" fill="none"/>
+      <path d="M38 64 Q38 60 42 60 Q46 60 48 64 Q50 68 54 68 Q58 68 58 64 Q58 60 54 60 Q50 60 48 64 Q46 68 42 68 Q38 68 38 64 Z"
+            stroke="#2b9e8e" stroke-width="1.8" fill="none"/>
+    </svg>`
+  },
+  {
+    id: 1, title: '自然と共生するサステナブルな社会',
+    desc: '地球の豊かさを守りながら暮らす未来',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Tree trunk -->
+      <line x1="36" y1="60" x2="36" y2="34" stroke="#1e3a5f" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Left branch/leaf -->
+      <path d="M36 34 Q22 24 16 14 Q30 14 36 34 Z"
+            fill="#2b9e8e" fill-opacity=".35" stroke="#1e3a5f" stroke-width="1.8"/>
+      <!-- Right branch/leaf -->
+      <path d="M36 34 Q50 20 56 10 Q44 10 36 34 Z"
+            fill="#2b9e8e" fill-opacity=".55" stroke="#1e3a5f" stroke-width="1.8"/>
+      <!-- Center leaf -->
+      <path d="M36 26 Q32 18 36 10 Q40 18 36 26 Z"
+            fill="#2b9e8e" fill-opacity=".4" stroke="#1e3a5f" stroke-width="1.6"/>
+      <!-- Ground -->
+      <path d="M14 62 Q36 58 58 62" stroke="#1e3a5f" stroke-width="1.5" fill="none" opacity=".4"/>
+      <!-- Sun -->
+      <circle cx="60" cy="22" r="7" stroke="#e8834c" stroke-width="1.8" fill="#e8834c" fill-opacity=".12"/>
+      <line x1="60" y1="11" x2="60" y2="9" stroke="#e8834c" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="68" y1="15" x2="70" y2="13" stroke="#e8834c" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="71" y1="22" x2="73" y2="22" stroke="#e8834c" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="68" y1="29" x2="70" y2="31" stroke="#e8834c" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id: 2, title: 'テクノロジーで病気ゼロを目指す社会',
+    desc: '医療技術が進化し、命が守られる世界',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- DNA left strand -->
+      <path d="M22 8 Q34 18 22 28 Q10 38 22 48 Q34 58 22 68"
+            stroke="#1e3a5f" stroke-width="2" fill="none"/>
+      <!-- DNA right strand -->
+      <path d="M38 8 Q26 18 38 28 Q50 38 38 48 Q26 58 38 68"
+            stroke="#1e3a5f" stroke-width="2" fill="none"/>
+      <!-- Rungs -->
+      <line x1="22" y1="16" x2="38" y2="16" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <line x1="22" y1="28" x2="38" y2="28" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <line x1="22" y1="40" x2="38" y2="40" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <line x1="22" y1="52" x2="38" y2="52" stroke="#2b9e8e" stroke-width="2" stroke-linecap="round"/>
+      <!-- Heart pulse -->
+      <path d="M50 38 L54 38 L56 30 L59 46 L62 38 L66 38"
+            stroke="#e8834c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`
+  },
+  {
+    id: 3, title: '多様性が尊重されるインクルーシブな社会',
+    desc: '誰もが自分らしく生きられる社会',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Center dot -->
+      <circle cx="36" cy="36" r="4" fill="#2b9e8e"/>
+      <!-- Top person -->
+      <circle cx="36" cy="12" r="6" stroke="#1e3a5f" stroke-width="2"/>
+      <path d="M29 22 Q36 18 43 22" stroke="#1e3a5f" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <!-- Right person -->
+      <circle cx="60" cy="36" r="6" stroke="#2b9e8e" stroke-width="2"/>
+      <path d="M56 46 Q60 50 64 46" stroke="#2b9e8e" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <!-- Bottom person -->
+      <circle cx="36" cy="58" r="6" stroke="#e8834c" stroke-width="2"/>
+      <path d="M29 64 Q36 60 43 64" stroke="#e8834c" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <!-- Left person -->
+      <circle cx="12" cy="36" r="6" stroke="#1e3a5f" stroke-width="2" opacity=".6"/>
+      <path d="M8 46 Q12 50 16 46" stroke="#1e3a5f" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".6"/>
+      <!-- Lines to center -->
+      <line x1="36" y1="18" x2="36" y2="32" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="2.5 2" opacity=".4"/>
+      <line x1="54" y1="36" x2="40" y2="36" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="2.5 2" opacity=".4"/>
+      <line x1="36" y1="52" x2="36" y2="40" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="2.5 2" opacity=".4"/>
+      <line x1="18" y1="36" x2="32" y2="36" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="2.5 2" opacity=".4"/>
+    </svg>`
+  },
+  {
+    id: 4, title: '創造性が経済的価値になる社会',
+    desc: '個人の表現や発想が社会を動かす未来',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Lightbulb -->
+      <path d="M36 10 C22 10 22 26 22 28 C22 38 30 40 30 48 L42 48 C42 40 50 38 50 28 C50 26 50 10 36 10 Z"
+            stroke="#1e3a5f" stroke-width="2.2" fill="#1e3a5f" fill-opacity=".05"/>
+      <line x1="30" y1="44" x2="42" y2="44" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="31" y1="48" x2="41" y2="48" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="33" y1="52" x2="39" y2="52" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Inner glow -->
+      <circle cx="36" cy="28" r="8" stroke="#2b9e8e" stroke-width="1.5" fill="#2b9e8e" fill-opacity=".1"/>
+      <!-- Sparkles -->
+      <line x1="12" y1="18" x2="16" y2="18" stroke="#e8834c" stroke-width="2" stroke-linecap="round"/>
+      <line x1="14" y1="16" x2="14" y2="20" stroke="#e8834c" stroke-width="2" stroke-linecap="round"/>
+      <line x1="57" y1="12" x2="61" y2="12" stroke="#e8834c" stroke-width="2" stroke-linecap="round"/>
+      <line x1="59" y1="10" x2="59" y2="14" stroke="#e8834c" stroke-width="2" stroke-linecap="round"/>
+      <line x1="60" y1="38" x2="63" y2="38" stroke="#e8834c" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="61.5" y1="36.5" x2="61.5" y2="39.5" stroke="#e8834c" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id: 5, title: '国境を超えてつながるボーダーレス社会',
+    desc: '文化・国籍を超えた協力と共存の世界',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="36" cy="36" r="26" stroke="#1e3a5f" stroke-width="2.2"/>
+      <ellipse cx="36" cy="36" rx="10" ry="26" stroke="#1e3a5f" stroke-width="1.4" opacity=".3"/>
+      <line x1="10" y1="36" x2="62" y2="36" stroke="#1e3a5f" stroke-width="1.4" opacity=".3"/>
+      <line x1="13" y1="26" x2="59" y2="26" stroke="#1e3a5f" stroke-width="1" opacity=".2"/>
+      <line x1="13" y1="46" x2="59" y2="46" stroke="#1e3a5f" stroke-width="1" opacity=".2"/>
+      <!-- Network nodes -->
+      <circle cx="36" cy="14" r="4" fill="#2b9e8e"/>
+      <circle cx="55" cy="28" r="4" fill="#2b9e8e"/>
+      <circle cx="50" cy="52" r="4" fill="#2b9e8e"/>
+      <circle cx="18" cy="48" r="4" fill="#2b9e8e"/>
+      <circle cx="17" cy="24" r="3" fill="#2b9e8e" fill-opacity=".6"/>
+      <!-- Connections -->
+      <line x1="36" y1="14" x2="55" y2="28" stroke="#2b9e8e" stroke-width="1.8" opacity=".7"/>
+      <line x1="55" y1="28" x2="50" y2="52" stroke="#2b9e8e" stroke-width="1.8" opacity=".7"/>
+      <line x1="50" y1="52" x2="18" y2="48" stroke="#2b9e8e" stroke-width="1.8" opacity=".7"/>
+      <line x1="18" y1="48" x2="36" y2="14" stroke="#2b9e8e" stroke-width="1.8" opacity=".7"/>
+      <line x1="17" y1="24" x2="36" y2="14" stroke="#2b9e8e" stroke-width="1.2" opacity=".5"/>
+      <line x1="17" y1="24" x2="18" y2="48" stroke="#2b9e8e" stroke-width="1.2" opacity=".5"/>
+    </svg>`
+  },
+  {
+    id: 6, title: '地域コミュニティが再生した分散型社会',
+    desc: '人と人がつながる豊かな地域の暮らし',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Center house -->
+      <path d="M26 54 L26 38 L36 28 L46 38 L46 54 Z"
+            stroke="#1e3a5f" stroke-width="2.2" fill="#1e3a5f" fill-opacity=".07"/>
+      <rect x="32" y="44" width="8" height="10" rx="1" fill="#1e3a5f" fill-opacity=".15"/>
+      <!-- Left house -->
+      <path d="M6 54 L6 42 L14 33 L22 42 L22 54 Z"
+            stroke="#1e3a5f" stroke-width="1.8" fill="#2b9e8e" fill-opacity=".1"/>
+      <!-- Right house -->
+      <path d="M50 54 L50 42 L58 33 L66 42 L66 54 Z"
+            stroke="#1e3a5f" stroke-width="1.8" fill="#2b9e8e" fill-opacity=".1"/>
+      <!-- Connecting path -->
+      <path d="M22 50 Q36 46 50 50"
+            stroke="#2b9e8e" stroke-width="1.8" fill="none" stroke-dasharray="3.5 2.5" stroke-linecap="round"/>
+      <!-- Ground -->
+      <line x1="4" y1="54" x2="68" y2="54" stroke="#1e3a5f" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>
+      <!-- People -->
+      <circle cx="14" cy="24" r="4" stroke="#2b9e8e" stroke-width="1.8"/>
+      <circle cx="58" cy="24" r="4" stroke="#2b9e8e" stroke-width="1.8"/>
+    </svg>`
+  },
+  {
+    id: 7, title: 'AIと人間が協働する知性拡張社会',
+    desc: 'テクノロジーが人間の可能性を広げる未来',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Human hand -->
+      <path d="M12 54 L12 36 Q12 32 16 32 L16 24 Q16 20 20 20 Q24 20 24 24 L24 32 Q28 32 28 36 L28 54 Z"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".06"/>
+      <!-- Robot hand -->
+      <path d="M44 54 L44 36 Q44 32 48 32 L48 24 Q48 20 52 20 Q56 20 56 24 L56 32 Q60 32 60 36 L60 54 Z"
+            stroke="#2b9e8e" stroke-width="2" fill="#2b9e8e" fill-opacity=".1"/>
+      <!-- Circuit lines in robot hand -->
+      <line x1="48" y1="36" x2="56" y2="36" stroke="#2b9e8e" stroke-width="1.2" stroke-dasharray="2 1.5" opacity=".7"/>
+      <line x1="48" y1="42" x2="56" y2="42" stroke="#2b9e8e" stroke-width="1.2" stroke-dasharray="2 1.5" opacity=".7"/>
+      <line x1="48" y1="48" x2="56" y2="48" stroke="#2b9e8e" stroke-width="1.2" stroke-dasharray="2 1.5" opacity=".7"/>
+      <!-- Connection spark -->
+      <path d="M28 44 Q36 40 44 44"
+            stroke="#e8834c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="36" cy="40" r="4" fill="#e8834c" fill-opacity=".8"/>
+      <circle cx="36" cy="40" r="2" fill="white"/>
+    </svg>`
+  },
+  {
+    id: 8, title: 'すべての命が尊重される平和な社会',
+    desc: '対話と共存が広がる争いのない世界',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Dove body -->
+      <path d="M36 26 Q24 16 14 20 Q20 30 28 30 Q18 32 14 40 Q26 40 36 32 Z"
+            fill="#1e3a5f" fill-opacity=".1" stroke="#1e3a5f" stroke-width="1.8"/>
+      <path d="M36 26 Q42 18 54 22 Q58 30 50 32 Q58 34 60 42 Q48 40 36 32 Z"
+            fill="#1e3a5f" fill-opacity=".15" stroke="#1e3a5f" stroke-width="1.8"/>
+      <ellipse cx="32" cy="28" rx="5" ry="4" stroke="#1e3a5f" stroke-width="1.5" fill="#1e3a5f" fill-opacity=".4"/>
+      <circle cx="30" cy="27" r="1.5" fill="white"/>
+      <!-- Olive branch -->
+      <path d="M34 33 Q36 40 28 48 Q24 52 18 55"
+            stroke="#2b9e8e" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="26" cy="44" rx="5" ry="3" transform="rotate(-30 26 44)"
+               fill="#2b9e8e" fill-opacity=".5" stroke="#2b9e8e" stroke-width="1"/>
+      <ellipse cx="21" cy="51" rx="4.5" ry="2.8" transform="rotate(-20 21 51)"
+               fill="#2b9e8e" fill-opacity=".5" stroke="#2b9e8e" stroke-width="1"/>
+      <!-- Globe outline -->
+      <path d="M14 64 Q36 58 58 64" stroke="#1e3a5f" stroke-width="1.5" fill="none" opacity=".35"/>
+      <path d="M18 60 Q36 56 54 60" stroke="#1e3a5f" stroke-width="1.2" fill="none" opacity=".25"/>
+    </svg>`
+  },
+  {
+    id: 9, title: '精神的豊かさを優先するウェルビーイング社会',
+    desc: '心の健康と幸福が中心にある暮らし方',
+    svg: `<svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Brain outline -->
+      <path d="M36 14 C28 12 22 16 20 22 C14 22 12 30 14 36 C12 42 16 50 24 52 C26 58 30 60 36 60 C42 60 46 58 48 52 C56 50 60 42 58 36 C60 30 58 22 52 22 C50 16 44 12 36 14 Z"
+            stroke="#1e3a5f" stroke-width="2" fill="#1e3a5f" fill-opacity=".05"/>
+      <!-- Brain fold lines -->
+      <path d="M24 28 Q28 25 32 30" stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".4"/>
+      <path d="M24 36 Q28 33 32 38" stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".4"/>
+      <path d="M40 28 Q44 25 48 30" stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".4"/>
+      <path d="M40 38 Q44 35 48 40" stroke="#1e3a5f" stroke-width="1.4" fill="none" opacity=".4"/>
+      <!-- Heart inside -->
+      <path d="M36 46 C32 40 26 36 30 30 C33 26 36 30 36 30 C36 30 39 26 42 30 C46 36 40 40 36 46 Z"
+            fill="#e8834c" fill-opacity=".65" stroke="#e8834c" stroke-width="1.2"/>
+      <!-- Sparkles -->
+      <line x1="16" y1="10" x2="18" y2="7" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="14" y1="8.5" x2="20" y2="8.5" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="54" y1="9" x2="56" y2="6" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="52" y1="7.5" x2="58" y2="7.5" stroke="#2b9e8e" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  }
+];
+
+/* =============================================
+   MOTIVATION TYPES
+============================================= */
+const motivationTypes = {
+  earth: {
+    name: '地球の守護者',
+    subtitle: '持続可能な未来を守るために動く人',
+    keywords: ['持続可能性', '未来世代', '生態系'],
+    desc: 'あなたを突き動かすのは、美しい地球を次の世代に手渡したいという強い使命感です。環境問題に目を向けるあなたは、人間の活動が地球全体に与える影響を誰よりも敏感に感じ取り、「今動かなければ」という切迫感を胸に持っています。利便性より長期的な持続可能性を重んじ、物事の本質と向き合う強さがあなたの原動力。あなたの行動は、未来の誰かを守るための大切な布石になっています。',
+    actions: [
+      '環境NPO・サステナビリティ企業でのキャリアを探る',
+      '再生可能エネルギーやプラスチックフリーの普及活動に参加する',
+      'サステナブルな製品・サービスを自ら企画・開発する',
+      '地域の環境保全活動や政策提言の場に関わる'
+    ]
+  },
+  equality: {
+    name: '平等の実現者',
+    subtitle: '不公平な世界を変えるために行動する人',
+    keywords: ['公平性', '包摂', '機会均等'],
+    desc: 'あなたの内側には、「不公平な現実を変えたい」という強烈な衝動があります。誰かが理不尽な理由で機会を失っている状況に、誰よりも強く反応できる人です。格差や差別を見過ごせないその感受性は、社会変革の原動力。多様な人々の声に耳を傾け、橋渡し役になれるあなたは、インクルーシブな社会を実現するための力を確かに持っています。',
+    actions: [
+      '教育支援・社会福祉・NPO分野でのキャリアを検討する',
+      'ダイバーシティ推進の取り組みへ積極的に参画する',
+      '途上国支援NGO・国際機関でのボランティアや仕事に挑戦する',
+      '政策立案やアドボカシー活動を通じて制度そのものを変える'
+    ]
+  },
+  tech: {
+    name: 'テックの変革者',
+    subtitle: 'テクノロジーで世界をアップデートする人',
+    keywords: ['技術革新', 'スケール', '未来設計'],
+    desc: 'あなたはテクノロジーの力が世界をより良くできると信じています。問題の規模の大きさに怯むのではなく、「テクノロジーがあれば解決できる」という確信を持ち、スケーラブルな解決策を夢見る人です。ロジカルな思考と大胆なビジョンを兼ね備えたあなたは、未来を「設計する」タイプのイノベーター。あなたのコードや発想が、世界の課題に答えを出す日が必ず来るはずです。',
+    actions: [
+      'ソーシャルテック・EdTech・HealthTechスタートアップに参画する',
+      'AIを活用した社会課題解決ツールを開発・プロトタイプする',
+      'テクノロジー系NPO・研究機関で社会実装を研究する',
+      'テックコミュニティで発信・教育を通じて影響力を広げる'
+    ]
+  },
+  community: {
+    name: '人と場をつなぐ人',
+    subtitle: '孤立をなくし、居場所を生み出す人',
+    keywords: ['つながり', '居場所', '温もり'],
+    desc: 'あなたが最も気になるのは、孤立した人々や壊れかけたコミュニティです。「誰かの居場所を作りたい」「一人ぼっちの人をゼロにしたい」——そんな温かくも力強い動機があなたを動かしています。人の感情に寄り添い、関係を編み直す力を持つあなたは、社会の「接着剤」のような存在。あなたが作る場所は、誰かにとってかけがえのない居場所になるでしょう。',
+    actions: [
+      '地域コミュニティ・NPO・ソーシャルワークの現場に飛び込む',
+      'シェアスペースやサードプレイスを企画・運営してみる',
+      '精神保健・ピアサポートの活動に参加する',
+      '地域イベントや交流プログラムのコーディネーターになる'
+    ]
+  },
+  peace: {
+    name: '平和の構築者',
+    subtitle: '対話と共存で分断を乗り越える人',
+    keywords: ['対話', '共存', '非暴力'],
+    desc: '対立・分断・暴力——あなたはそれらを深いところで「あってはならないもの」と感じています。異なる価値観や文化が共存できる世界を強く望むあなたは、対話と相互理解を信じる平和主義者です。国境や文化の壁を乗り越え、人類全体の幸福を考えられるそのスケールの大きさが、あなたの最大の強みです。',
+    actions: [
+      '国際機関・外交・平和構築分野でのキャリアを探る',
+      '紛争地域支援NGOでのボランティアや仕事に挑戦する',
+      '異文化交流・対話プログラムを企画・運営する',
+      'ジャーナリズムや平和教育を通じて社会に発信する'
+    ]
+  },
+  knowledge: {
+    name: '知の開拓者',
+    subtitle: '学びの可能性を社会全体に広げる人',
+    keywords: ['探求', '知識の民主化', '伝える力'],
+    desc: '「知ることへのアクセス」が不平等であることに、あなたは強い問題意識を持っています。学びの機会が人の可能性を開くと信じ、知識を独占させない社会を理想とする人です。物事を深く掘り下げ、人に伝える能力を持つあなたは、教育・研究・発信の分野で大きな力を発揮できます。あなたが灯す知の火は、次の誰かの可能性に火をつけます。',
+    actions: [
+      '教育系NPO・EdTech・研究機関でキャリアをスタートする',
+      'オンライン教育コンテンツや書籍を自ら制作・発信する',
+      '図書館・学習支援コミュニティの運営に関わる',
+      'メディアやジャーナリズムを通じて知識を社会に届ける'
+    ]
+  },
+  reform: {
+    name: '変革の設計者',
+    subtitle: '社会の仕組みを根本から変える人',
+    keywords: ['システム思考', '透明性', '構造改革'],
+    desc: 'あなたは社会の「構造」そのものに問題を見出す人です。表面的な現象ではなく、なぜそれが起きるのかという仕組みを問い続ける深い洞察力を持っています。民主主義・情報・権力の在り方に関心を持つあなたは、現状を根本から変えるシステム設計者タイプ。変化を生み出すために粘り強く動き続けられる、信頼できる変革者です。',
+    actions: [
+      '政策立案・シンクタンク・行政改革の現場に参画する',
+      'メディアリテラシー教育やファクトチェック活動を広める',
+      'テクノロジー倫理やAI政策の研究・提言に携わる',
+      '社会起業やNPO設立を通じて新しい仕組みをつくる'
+    ]
+  },
+  life: {
+    name: '命の守り手',
+    subtitle: '人の命と健康を守るために行動する人',
+    keywords: ['医療', '命', 'ケア'],
+    desc: '人の命や健康が、生まれた場所や経済状況によって左右されることへの怒りと悲しみが、あなたの根底にあります。「救える命を救えない現実を変えたい」——そのシンプルで強い動機が、あなたを突き動かしています。細部への注意力と人への深い関心を持つあなたは、医療・ヘルスケアの分野で人々の命に直接触れる力を持っています。',
+    actions: [
+      '医療・公衆衛生・途上国医療支援の現場に関わる',
+      'HealthTech・医療DXスタートアップでイノベーションを起こす',
+      '医療政策や社会保障制度の研究・改革に取り組む',
+      '在宅ケア・地域医療のコミュニティ支援に参加する'
+    ]
+  }
+};
+
+/* =============================================
+   SCORING MATRICES
+============================================= */
+const issueScores = [
+  { earth:3, equality:0, tech:0, community:0, peace:0, knowledge:0, reform:1, life:1 }, // 0 気候変動
+  { earth:0, equality:3, tech:0, community:1, peace:1, knowledge:0, reform:0, life:0 }, // 1 貧困
+  { earth:0, equality:1, tech:0, community:3, peace:0, knowledge:0, reform:0, life:1 }, // 2 少子高齢化
+  { earth:0, equality:2, tech:0, community:0, peace:0, knowledge:3, reform:0, life:0 }, // 3 教育
+  { earth:0, equality:1, tech:0, community:3, peace:0, knowledge:0, reform:0, life:1 }, // 4 精神疾患
+  { earth:0, equality:2, tech:1, community:0, peace:0, knowledge:0, reform:0, life:3 }, // 5 医療
+  { earth:0, equality:1, tech:3, community:0, peace:0, knowledge:1, reform:2, life:0 }, // 6 AI
+  { earth:0, equality:0, tech:0, community:0, peace:3, knowledge:0, reform:2, life:0 }, // 7 戦争
+  { earth:2, equality:1, tech:0, community:0, peace:1, knowledge:0, reform:0, life:2 }, // 8 食料・水
+  { earth:0, equality:1, tech:1, community:0, peace:2, knowledge:0, reform:3, life:0 }, // 9 民主主義
+];
+
+const visionScores = [
+  { earth:0, equality:2, tech:0, community:0, peace:0, knowledge:3, reform:0, life:0 }, // 0 誰もが学べる
+  { earth:3, equality:0, tech:0, community:1, peace:0, knowledge:0, reform:0, life:0 }, // 1 自然共生
+  { earth:0, equality:0, tech:3, community:0, peace:0, knowledge:1, reform:0, life:2 }, // 2 病気ゼロ
+  { earth:0, equality:3, tech:0, community:1, peace:1, knowledge:0, reform:1, life:0 }, // 3 多様性
+  { earth:0, equality:0, tech:2, community:0, peace:0, knowledge:1, reform:2, life:0 }, // 4 創造性経済
+  { earth:0, equality:1, tech:1, community:0, peace:3, knowledge:0, reform:1, life:0 }, // 5 ボーダーレス
+  { earth:1, equality:0, tech:0, community:3, peace:0, knowledge:0, reform:1, life:0 }, // 6 コミュニティ
+  { earth:0, equality:0, tech:3, community:0, peace:0, knowledge:2, reform:0, life:0 }, // 7 AI協働
+  { earth:0, equality:1, tech:0, community:0, peace:3, knowledge:0, reform:0, life:1 }, // 8 平和
+  { earth:0, equality:0, tech:0, community:3, peace:0, knowledge:0, reform:0, life:2 }, // 9 ウェルビーイング
+];
+
+/* =============================================
+   STATE
+============================================= */
+let selectedIssues  = [];
+let selectedVisions = [];
+
+/* =============================================
+   RENDER GRIDS
+============================================= */
+const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+  <path d="M2 6 L5 9 L10 3" stroke="white" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+function renderCards(gridId, items, toggleFn) {
+  const grid = document.getElementById(gridId);
+  grid.innerHTML = items.map((item, i) => `
+    <div class="card" id="c-${gridId}-${item.id}"
+         onclick="${toggleFn}(${item.id})"
+         style="animation-delay:${i * 0.04}s">
+      <div class="card-check">${CHECK_SVG}</div>
+      <div class="card-icon">${item.svg}</div>
+      <div class="card-title">${item.title}</div>
+      <div class="card-desc">${item.desc}</div>
+    </div>
+  `).join('');
+}
+
+/* =============================================
+   STEP 1 LOGIC
+============================================= */
+function toggleIssue(id) {
+  const idx = selectedIssues.indexOf(id);
+  const card = document.getElementById(`c-grid1-${id}`);
+  if (idx !== -1) {
+    selectedIssues.splice(idx, 1);
+    card.classList.remove('selected');
+  } else {
+    if (selectedIssues.length >= 5) return;
+    selectedIssues.push(id);
+    card.classList.add('selected');
+  }
+  syncStep1();
+}
+
+function syncStep1() {
+  document.getElementById('count1').textContent = selectedIssues.length;
+  document.getElementById('next1').disabled = selectedIssues.length === 0;
+  issues.forEach(item => {
+    const card = document.getElementById(`c-grid1-${item.id}`);
+    if (selectedIssues.length >= 5 && !selectedIssues.includes(item.id)) {
+      card.classList.add('locked');
+    } else {
+      card.classList.remove('locked');
+    }
+  });
+}
+
+/* =============================================
+   STEP 2 LOGIC
+============================================= */
+function toggleVision(id) {
+  const idx = selectedVisions.indexOf(id);
+  const card = document.getElementById(`c-grid2-${id}`);
+  if (idx !== -1) {
+    selectedVisions.splice(idx, 1);
+    card.classList.remove('selected');
+  } else {
+    if (selectedVisions.length >= 5) return;
+    selectedVisions.push(id);
+    card.classList.add('selected');
+  }
+  syncStep2();
+}
+
+function syncStep2() {
+  document.getElementById('count2').textContent = selectedVisions.length;
+  document.getElementById('next2').disabled = selectedVisions.length === 0;
+  visions.forEach(item => {
+    const card = document.getElementById(`c-grid2-${item.id}`);
+    if (selectedVisions.length >= 5 && !selectedVisions.includes(item.id)) {
+      card.classList.add('locked');
+    } else {
+      card.classList.remove('locked');
+    }
+  });
+}
+
+/* =============================================
+   NAVIGATION
+============================================= */
+function setStep(s) {
+  [1, 2, 3].forEach(n => {
+    const c = document.getElementById(`sc${n}`);
+    const l = document.getElementById(`sn${n}`);
+    if (n < s)      { c.className = 'step-circle done';    l.className = 'step-name'; }
+    else if (n===s) { c.className = 'step-circle current'; l.className = 'step-name current'; }
+    else            { c.className = 'step-circle future';  l.className = 'step-name'; }
+    c.textContent = n < s ? '✓' : n;
+  });
+}
+
+function goToStep2() {
+  setStep(2);
+  document.getElementById('screen1').classList.remove('active');
+  document.getElementById('screen2').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showResult() {
+  const result = diagnose();
+  renderResult(result);
+  setStep(3);
+  document.getElementById('screen2').classList.remove('active');
+  document.getElementById('screen3').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* =============================================
+   DIAGNOSIS
+============================================= */
+function diagnose() {
+  const scores = { earth:0, equality:0, tech:0, community:0, peace:0, knowledge:0, reform:0, life:0 };
+  selectedIssues.forEach(i => {
+    Object.keys(issueScores[i]).forEach(k => scores[k] += issueScores[i][k]);
+  });
+  selectedVisions.forEach(i => {
+    Object.keys(visionScores[i]).forEach(k => scores[k] += visionScores[i][k]);
+  });
+  const winner = Object.keys(scores).reduce((a, b) => scores[a] >= scores[b] ? a : b);
+  return motivationTypes[winner];
+}
+
+function renderResult(r) {
+  document.getElementById('r-name').textContent = r.name;
+  document.getElementById('r-sub').textContent  = r.subtitle;
+  document.getElementById('r-kw').innerHTML =
+    r.keywords.map(k => `<span class="kw-tag">${k}</span>`).join('');
+  document.getElementById('r-desc').textContent = r.desc;
+  document.getElementById('r-actions').innerHTML =
+    r.actions.map(a =>
+      `<li><span class="action-dot"></span><span>${a}</span></li>`
+    ).join('');
+}
+
+/* =============================================
+   SHARE
+============================================= */
+function copyResult() {
+  const name    = document.getElementById('r-name').textContent;
+  const sub     = document.getElementById('r-sub').textContent;
+  const desc    = document.getElementById('r-desc').textContent;
+  const kws     = [...document.querySelectorAll('.kw-tag')].map(e => '#' + e.textContent).join(' ');
+  const actions = [...document.querySelectorAll('#r-actions li span:last-child')]
+                    .map(e => '・' + e.textContent).join('\n');
+  const text =
+`【Inner Drive 診断結果】
+▸ 私の内発的動機タイプ：${name}
+　${sub}
+
+▸ 私を動かす言葉：${kws}
+
+▸ ${desc}
+
+▸ 行動の方向性：
+${actions}
+
+#InnerDrive診断 #内発的動機`;
+
+  const msg = document.getElementById('copy-msg');
+  navigator.clipboard.writeText(text)
+    .then(() => {
+      msg.textContent = '✓ クリップボードにコピーしました！';
+      setTimeout(() => msg.textContent = '', 3500);
+    })
+    .catch(() => {
+      msg.textContent = 'コピーに失敗しました。手動でコピーしてください。';
+    });
+}
+
+function restart() {
+  selectedIssues  = [];
+  selectedVisions = [];
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('selected', 'locked'));
+  document.getElementById('count1').textContent = '0';
+  document.getElementById('count2').textContent = '0';
+  document.getElementById('next1').disabled = true;
+  document.getElementById('next2').disabled = true;
+  setStep(1);
+  document.getElementById('screen3').classList.remove('active');
+  document.getElementById('screen1').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* =============================================
+   INIT
+============================================= */
+renderCards('grid1', issues,  'toggleIssue');
+renderCards('grid2', visions, 'toggleVision');
+setStep(1);
+</script>
+</body>
+</html>
